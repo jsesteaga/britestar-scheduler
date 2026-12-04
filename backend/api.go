@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 )
 
@@ -15,6 +16,32 @@ func NewAPI(service *Service) *API {
 
 func (api *API) Health(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (api *API) ListWorkers(w http.ResponseWriter, r *http.Request) {
+	workers, err := api.service.ListWorkers()
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Error loading workers"})
+		log.Println("Error loading workers:", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, workers)
+}
+
+func (api *API) CreateWorker(w http.ResponseWriter, r *http.Request) {
+	var worker Worker
+	if err := json.NewDecoder(r.Body).Decode(&worker); err != nil {
+		log.Println("Status Bad Request", err)
+		http.Error(w, "Invalid Information Inputted to Create Worker", http.StatusBadRequest)
+		return
+	}
+	err := api.service.CreateWorker(worker)
+	if err != nil {
+		log.Println("Internal Server Error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusCreated, worker)
 }
 
 func writeJSON(w http.ResponseWriter, status int, data any) {

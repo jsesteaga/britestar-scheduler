@@ -26,3 +26,8 @@ func (r *Repository) ListWorkers() ([]Worker, error) {
 	}
 	return workers, nil
 }
+
+func (r *Repository) CreateWorker(w Worker) error {
+	_, err := r.db.Exec("INSERT INTO workers (id, username, name, avatar_color) VALUES (?, ?, ?, ?)", w.ID, w.Username, w.Name, w.AvatarColor)
+	return err
+}

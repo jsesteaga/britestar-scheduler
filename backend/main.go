@@ -33,6 +33,7 @@ func main() {
 
 	mux.HandleFunc("GET /api/health", api.Health)
 	mux.HandleFunc("GET /api/workers", api.ListWorkers)
+	mux.HandleFunc("POST /api/workers", api.CreateWorker)
 
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", mux))
