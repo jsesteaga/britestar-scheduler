@@ -1722,10 +1722,12 @@ export function SchedulePage() {
                     <div className="text-center">
                       <div className="relative">
                         <div
-                          className={`mx-auto w-fit rounded-full px-2 text-xs font-bold uppercase tracking-wide transition-colors ${
+                          className={`mx-auto w-fit rounded-full px-2 text-base font-bold uppercase tracking-wider transition-colors ${
                             selected?.dates.includes(date)
                               ? "bg-brite-amber/20 text-brite-amber ring-1 ring-brite-amber/40"
-                              : "text-brite-tan/70"
+                              : date === todayISO
+                                ? "text-brite-red-bright"
+                                : "text-brite-cream"
                           }`}
                         >
                           {day}
@@ -1751,7 +1753,9 @@ export function SchedulePage() {
                           </button>
                         )}
                       </div>
-                      <div className="text-[11px] text-brite-tan/40">{formatShortDate(weekDates[day])}</div>
+                      <div className="text-[15px] font-medium tabular-nums text-brite-tan/80">
+                        {formatShortDate(weekDates[day])}
+                      </div>
                       {/* Fixed min-height (not conditional) so every day column reserves the
                           same header space, whether or not it has an event — otherwise the
                           shift cards below started at different heights per column. */}
@@ -2231,7 +2235,9 @@ export function SchedulePage() {
                     </span>
                   )}
                 </h2>
-                <div className="text-xs text-brite-tan/50">{formatShortDate(weekDates[sheetDay])}</div>
+                <div className="text-sm text-brite-tan/80">
+                  {formatShortDate(weekDates[sheetDay])}
+                </div>
               </div>
               <button
                 type="button"

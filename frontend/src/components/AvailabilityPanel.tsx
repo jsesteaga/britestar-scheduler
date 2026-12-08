@@ -64,9 +64,9 @@ export function AvailabilityPanel({ availability, workers, timeOff, weekDates, w
           <tr>
             <th className="p-1.5 text-left text-xs font-semibold uppercase text-brite-tan/60">Bartender</th>
             {DAYS.map((day) => (
-              <th key={day} className="p-1.5 text-center text-xs font-semibold uppercase text-brite-tan/60">
+              <th key={day} className="p-1.5 text-center text-xs font-bold uppercase tracking-wider text-brite-cream">
                 {day}
-                <div className="text-[10px] font-normal normal-case text-brite-tan/40">
+                <div className="mt-0.5 text-xs font-medium normal-case tabular-nums text-brite-tan/75">
                   {formatShortDate(weekDates[day])}
                 </div>
               </th>
