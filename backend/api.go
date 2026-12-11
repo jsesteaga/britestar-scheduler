@@ -44,6 +44,35 @@ func (api *API) CreateWorker(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, worker)
 }
 
+func (api *API) DeleteWorker(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	err := api.service.DeleteWorker(id)
+	if err != nil {
+		log.Println("Internal Server Error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (api *API) UpdateWorker(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var worker Worker
+	if err := json.NewDecoder(r.Body).Decode(&worker); err != nil {
+		log.Println("Status Bad Request", err)
+		http.Error(w, "Invalid Information Inputted to Create Worker", http.StatusBadRequest)
+		return
+	}
+	err := api.service.UpdateWorker(worker)
+	if err != nil {
+		log.Println("Internal Server Error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+
+	writeJSON(w, http.StatusOK, worker)
+}
+
 func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

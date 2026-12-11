@@ -27,6 +27,16 @@ func (r *Repository) ListWorkers() ([]Worker, error) {
 	return workers, nil
 }
 
+func (r *Repository) DeleteWorker(id string) error {
+	_, err := r.db.Exec("DELETE FROM workers WHERE id = ?", id)
+	return err
+}
+
+func (r *Repository) UpdateWorker(w Worker) error {
+	_, err := r.db.Exec("UPDATE workers SET id = ?, username = ?, name = ?, avatar_color = ? WHERE id = ?", w.ID, w.Username, w.Name, w.AvatarColor, w.ID)
+	return err
+}
+
 func (r *Repository) CreateWorker(w Worker) error {
 	_, err := r.db.Exec("INSERT INTO workers (id, username, name, avatar_color) VALUES (?, ?, ?, ?)", w.ID, w.Username, w.Name, w.AvatarColor)
 	return err
