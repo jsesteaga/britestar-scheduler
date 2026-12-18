@@ -25,6 +25,7 @@ import { managerRequestCount, workerRequestCount } from "../utils/requests";
 import { diffShiftNotifications, type PendingNotification } from "../data/notifications";
 import { useHoldDrag, type HoldDragItem, type HoldDropTarget } from "../hooks/useHoldDrag";
 import { useMediaQuery } from "../hooks/useMediaQuery";
+import { playSlide, useSwipeNavigation } from "../hooks/useSwipeNavigation";
 import { usePersistedState } from "../hooks/usePersistedState";
 import type {
   AppNotification,
@@ -221,6 +222,22 @@ export function SchedulePage() {
   const [phoneTab, setPhoneTab] = useState<PhoneTab>("schedule");
   // Press-and-hold dragging of names, for touch screens at every size.
   const holdDrag = useHoldDrag((item, target) => handleHoldDrop(item, target));
+  // Swipe sideways (finger or trackpad) or press ← → to change week — or
+  // month, in month view. Never while a name/shift is being hold-dragged.
+  const swipe = useSwipeNavigation(
+    (delta) => (viewMode === "week" ? setWeekOffset((w) => w + delta) : setMonthOffset((m) => m + delta)),
+    () => holdDrag.dragged !== null,
+  );
+  // Whichever way the week/month changes (swipe, keys, arrow buttons), the
+  // new one slides in from that side. Not when switching week ↔ month.
+  const lastPage = useRef({ viewMode, weekOffset, monthOffset });
+  useEffect(() => {
+    const prev = lastPage.current;
+    lastPage.current = { viewMode, weekOffset, monthOffset };
+    if (prev.viewMode !== viewMode) return;
+    const delta = viewMode === "week" ? weekOffset - prev.weekOffset : monthOffset - prev.monthOffset;
+    if (delta !== 0) playSlide(swipe.el, delta > 0 ? 1 : -1);
+  }, [viewMode, weekOffset, monthOffset, swipe.el]);
   // Phones: the manager toolbar's "More" menu (less-used actions).
   const [moreMenu, setMoreMenu] = useState<{ x: number; y: number } | null>(null);
   const [dayMenu, setDayMenu] = useState<{ x: number; y: number; date: string; label: string } | null>(
@@ -1646,102 +1663,177 @@ export function SchedulePage() {
     </>
   );
 
-  const calendarSection =
-    viewMode === "month" ? (
-      <MonthView
-        monthOffset={monthOffset}
-        shifts={shifts}
-        workers={workers}
-        timeOff={timeOff}
-        onSelectDate={handleSelectDateFromMonth}
-        highlightWorkerId={isAdmin ? undefined : currentWorker.id}
-        attentionByDate={isAdmin ? attentionByDate() : undefined}
-      />
-    ) : (
-      <div className="relative">
-        {weekInTheWorks && <ScheduleInTheWorks weekLabel={weekLabel} />}
-        <div
-          aria-hidden={weekInTheWorks || undefined}
-          className={weekInTheWorks ? "pointer-events-none select-none opacity-70 blur-[3px]" : undefined}
-        >
-          {isWide ? (
-            <div id="week-grid" className="grid grid-cols-7 gap-2 xl:gap-3">
-              {DAYS.map((day) => {
-                const { date } = dayInfo(day);
-                return (
-                  <div
-                    key={day}
-                    // Right-clicking a day's header or empty space opens the
-                    // day menu — shift cards stop the event, so it doesn't
-                    // fire when right-clicking a shift.
-                    onContextMenu={
-                      isAdmin
-                        ? (e) => {
-                            e.preventDefault();
-                            setDayMenu({
-                              x: e.clientX,
-                              y: e.clientY,
-                              date,
-                              label: `${day} ${formatShortDate(weekDates[day])}`,
-                            });
-                          }
-                        : undefined
-                    }
-                    onDragOver={
-                      isAdmin
-                        ? (e) => {
-                            if (!isShiftDrag(e)) return;
-                            e.preventDefault();
-                            setShiftDragOverDate(date);
-                          }
-                        : undefined
-                    }
-                    onDragLeave={(e) => {
-                      if (e.currentTarget.contains(e.relatedTarget as Node)) return;
-                      setShiftDragOverDate((d) => (d === date ? null : d));
-                    }}
-                    onDrop={
-                      isAdmin
-                        ? (e) => {
-                            if (!isShiftDrag(e)) return;
-                            // Only reached for drops on empty column space —
-                            // a drop on a card is handled (and stopped) there.
-                            e.preventDefault();
-                            setShiftDragOverDate(null);
-                            const shiftId = getShiftDrag(e);
-                            if (shiftId) handleMoveShiftToDay(shiftId, date);
-                          }
-                        : undefined
-                    }
-                    // Where a press-and-hold shift drag can land (see useHoldDrag).
-                    data-drop-day={date}
-                    // @container: its shift cards size themselves to this column's width.
-                    className={`group/day @container -m-1 flex min-w-0 flex-col gap-2 rounded-xl p-1 transition-colors xl:-m-1.5 xl:p-1.5 ${
-                      shiftDragOverDate === date ||
-                      (holdDrag.dragged?.kind === "shift" && holdDrag.target?.date === date && !holdDrag.target.shiftId)
-                        ? "bg-brite-amber/5 ring-1 ring-brite-amber/25"
-                        : ""
-                    }`}
-                  >
-                    <div className="text-center">
-                      <div className="relative">
-                        <div
-                          className={`mx-auto w-fit rounded-full px-2 text-base font-bold uppercase tracking-wider transition-colors ${
-                            selected?.dates.includes(date)
-                              ? "bg-brite-amber/20 text-brite-amber ring-1 ring-brite-amber/40"
-                              : date === todayISO
-                                ? "text-brite-red-bright"
-                                : "text-brite-cream"
-                          }`}
-                        >
-                          {day}
+  // The swipe area (see useSwipeNavigation): a plain wrapper, so it changes
+  // nothing about the layout inside it.
+  const calendarSection = (
+    <div ref={swipe.ref}>
+      {viewMode === "month" ? (
+        <MonthView
+          monthOffset={monthOffset}
+          shifts={shifts}
+          workers={workers}
+          timeOff={timeOff}
+          onSelectDate={handleSelectDateFromMonth}
+          highlightWorkerId={isAdmin ? undefined : currentWorker.id}
+          attentionByDate={isAdmin ? attentionByDate() : undefined}
+        />
+      ) : (
+        <div className="relative">
+          {weekInTheWorks && <ScheduleInTheWorks weekLabel={weekLabel} />}
+          <div
+            aria-hidden={weekInTheWorks || undefined}
+            className={weekInTheWorks ? "pointer-events-none select-none opacity-70 blur-[3px]" : undefined}
+          >
+            {isWide ? (
+              <div id="week-grid" className="grid grid-cols-7 gap-2 xl:gap-3">
+                {DAYS.map((day) => {
+                  const { date } = dayInfo(day);
+                  return (
+                    <div
+                      key={day}
+                      // Right-clicking a day's header or empty space opens the
+                      // day menu — shift cards stop the event, so it doesn't
+                      // fire when right-clicking a shift.
+                      onContextMenu={
+                        isAdmin
+                          ? (e) => {
+                              e.preventDefault();
+                              setDayMenu({
+                                x: e.clientX,
+                                y: e.clientY,
+                                date,
+                                label: `${day} ${formatShortDate(weekDates[day])}`,
+                              });
+                            }
+                          : undefined
+                      }
+                      onDragOver={
+                        isAdmin
+                          ? (e) => {
+                              if (!isShiftDrag(e)) return;
+                              e.preventDefault();
+                              setShiftDragOverDate(date);
+                            }
+                          : undefined
+                      }
+                      onDragLeave={(e) => {
+                        if (e.currentTarget.contains(e.relatedTarget as Node)) return;
+                        setShiftDragOverDate((d) => (d === date ? null : d));
+                      }}
+                      onDrop={
+                        isAdmin
+                          ? (e) => {
+                              if (!isShiftDrag(e)) return;
+                              // Only reached for drops on empty column space —
+                              // a drop on a card is handled (and stopped) there.
+                              e.preventDefault();
+                              setShiftDragOverDate(null);
+                              const shiftId = getShiftDrag(e);
+                              if (shiftId) handleMoveShiftToDay(shiftId, date);
+                            }
+                          : undefined
+                      }
+                      // Where a press-and-hold shift drag can land (see useHoldDrag).
+                      data-drop-day={date}
+                      // @container: its shift cards size themselves to this column's width.
+                      className={`group/day @container -m-1 flex min-w-0 flex-col gap-2 rounded-xl p-1 transition-colors xl:-m-1.5 xl:p-1.5 ${
+                        shiftDragOverDate === date ||
+                        (holdDrag.dragged?.kind === "shift" && holdDrag.target?.date === date && !holdDrag.target.shiftId)
+                          ? "bg-brite-amber/5 ring-1 ring-brite-amber/25"
+                          : ""
+                      }`}
+                    >
+                      <div className="text-center">
+                        <div className="relative">
+                          <div
+                            className={`mx-auto w-fit rounded-full px-2 text-base font-bold uppercase tracking-wider transition-colors ${
+                              selected?.dates.includes(date)
+                                ? "bg-brite-amber/20 text-brite-amber ring-1 ring-brite-amber/40"
+                                : date === todayISO
+                                  ? "text-brite-red-bright"
+                                  : "text-brite-cream"
+                            }`}
+                          >
+                            {day}
+                          </div>
+                          {isAdmin && (
+                            // The day menu is a right-click on computers; touch
+                            // screens have no right-click, so they get this ⋯.
+                            <button
+                              type="button"
+                              aria-label={`${day} options`}
+                              onClick={(e) => {
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                setDayMenu({
+                                  x: rect.left,
+                                  y: rect.bottom + 4,
+                                  date,
+                                  label: `${day} ${formatShortDate(weekDates[day])}`,
+                                });
+                              }}
+                              className="absolute -top-1 right-0 hidden rounded px-1.5 py-1 leading-none text-brite-tan/60 pointer-coarse:block"
+                            >
+                              ⋯
+                            </button>
+                          )}
+                        </div>
+                        <div className="text-[15px] font-medium tabular-nums text-brite-tan/80">
+                          {formatShortDate(weekDates[day])}
+                        </div>
+                        {/* Fixed min-height (not conditional) so every day column reserves the
+                            same header space, whether or not it has an event — otherwise the
+                            shift cards below started at different heights per column. */}
+                        <div className="mt-0.5 min-h-[2.25rem]">{renderDayNote(day)}</div>
+                      </div>
+                      {renderDayShifts(day)}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              // Phones: one full-width card per day, top to bottom, with the
+              // same shift cards as the wide grid at a readable size.
+              <div id="week-grid" className="flex flex-col gap-4">
+                {DAYS.map((day) => {
+                  const { date } = dayInfo(day);
+                  const isToday = date === todayISO;
+                  const dayShiftCount = shifts.filter((s) => s.date === date).length;
+                  return (
+                    <section
+                      key={day}
+                      id={`day-${date}`}
+                      aria-labelledby={`day-${date}-title`}
+                      // Where a press-and-hold shift drag can land (see useHoldDrag).
+                      data-drop-day={date}
+                      className={`@container scroll-mt-4 rounded-2xl border p-3 ${
+                        selected?.dates.includes(date)
+                          ? "border-brite-amber/70 bg-brite-amber/[0.06]"
+                          : isToday
+                            ? "border-brite-red-bright/60 bg-brite-black-soft/60"
+                            : "border-brite-tan/15 bg-brite-black-soft/40"
+                      } ${
+                        holdDrag.dragged?.kind === "shift" && holdDrag.target?.date === date && !holdDrag.target.shiftId
+                          ? "ring-2 ring-brite-amber/50"
+                          : ""
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h2 id={`day-${date}-title`} className="text-xl font-bold text-brite-white">
+                            {DAY_FULL_NAMES[day]}
+                            {isToday && (
+                              <span className="ml-2 rounded-full bg-brite-red px-2.5 py-0.5 align-middle text-base font-bold text-brite-white">
+                                Today
+                              </span>
+                            )}
+                          </h2>
+                          <div className="text-base text-brite-tan/85">
+                            {weekDates[day].toLocaleDateString(undefined, { month: "long", day: "numeric" })}
+                          </div>
                         </div>
                         {isAdmin && (
-                          // The day menu is a right-click on computers; touch
-                          // screens have no right-click, so they get this ⋯.
                           <button
                             type="button"
-                            aria-label={`${day} options`}
                             onClick={(e) => {
                               const rect = e.currentTarget.getBoundingClientRect();
                               setDayMenu({
@@ -1751,99 +1843,29 @@ export function SchedulePage() {
                                 label: `${day} ${formatShortDate(weekDates[day])}`,
                               });
                             }}
-                            className="absolute -top-1 right-0 hidden rounded px-1.5 py-1 leading-none text-brite-tan/60 pointer-coarse:block"
+                            className="min-h-11 shrink-0 rounded-full border border-brite-tan/30 px-4 text-base font-semibold text-brite-cream"
                           >
-                            ⋯
+                            Day options
                           </button>
                         )}
                       </div>
-                      <div className="text-[15px] font-medium tabular-nums text-brite-tan/80">
-                        {formatShortDate(weekDates[day])}
+                      <div className="mt-1">{renderDayNote(day)}</div>
+                      <div className="mt-3 flex flex-col gap-3">
+                        {renderDayShifts(day)}
+                        {!isAdmin && dayShiftCount === 0 && (
+                          <p className="text-base text-brite-tan/80">No shifts this day.</p>
+                        )}
                       </div>
-                      {/* Fixed min-height (not conditional) so every day column reserves the
-                          same header space, whether or not it has an event — otherwise the
-                          shift cards below started at different heights per column. */}
-                      <div className="mt-0.5 min-h-[2.25rem]">{renderDayNote(day)}</div>
-                    </div>
-                    {renderDayShifts(day)}
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            // Phones: one full-width card per day, top to bottom, with the
-            // same shift cards as the wide grid at a readable size.
-            <div id="week-grid" className="flex flex-col gap-4">
-              {DAYS.map((day) => {
-                const { date } = dayInfo(day);
-                const isToday = date === todayISO;
-                const dayShiftCount = shifts.filter((s) => s.date === date).length;
-                return (
-                  <section
-                    key={day}
-                    id={`day-${date}`}
-                    aria-labelledby={`day-${date}-title`}
-                    // Where a press-and-hold shift drag can land (see useHoldDrag).
-                    data-drop-day={date}
-                    className={`@container scroll-mt-4 rounded-2xl border p-3 ${
-                      selected?.dates.includes(date)
-                        ? "border-brite-amber/70 bg-brite-amber/[0.06]"
-                        : isToday
-                          ? "border-brite-red-bright/60 bg-brite-black-soft/60"
-                          : "border-brite-tan/15 bg-brite-black-soft/40"
-                    } ${
-                      holdDrag.dragged?.kind === "shift" && holdDrag.target?.date === date && !holdDrag.target.shiftId
-                        ? "ring-2 ring-brite-amber/50"
-                        : ""
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h2 id={`day-${date}-title`} className="text-xl font-bold text-brite-white">
-                          {DAY_FULL_NAMES[day]}
-                          {isToday && (
-                            <span className="ml-2 rounded-full bg-brite-red px-2.5 py-0.5 align-middle text-base font-bold text-brite-white">
-                              Today
-                            </span>
-                          )}
-                        </h2>
-                        <div className="text-base text-brite-tan/85">
-                          {weekDates[day].toLocaleDateString(undefined, { month: "long", day: "numeric" })}
-                        </div>
-                      </div>
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            setDayMenu({
-                              x: rect.left,
-                              y: rect.bottom + 4,
-                              date,
-                              label: `${day} ${formatShortDate(weekDates[day])}`,
-                            });
-                          }}
-                          className="min-h-11 shrink-0 rounded-full border border-brite-tan/30 px-4 text-base font-semibold text-brite-cream"
-                        >
-                          Day options
-                        </button>
-                      )}
-                    </div>
-                    <div className="mt-1">{renderDayNote(day)}</div>
-                    <div className="mt-3 flex flex-col gap-3">
-                      {renderDayShifts(day)}
-                      {!isAdmin && dayShiftCount === 0 && (
-                        <p className="text-base text-brite-tan/80">No shifts this day.</p>
-                      )}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    );
+      )}
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-brite-black">
