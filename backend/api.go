@@ -63,6 +63,7 @@ func (api *API) UpdateWorker(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid Information Inputted to Create Worker", http.StatusBadRequest)
 		return
 	}
+	worker.ID = id
 	err := api.service.UpdateWorker(worker)
 	if err != nil {
 		log.Println("Internal Server Error", err)

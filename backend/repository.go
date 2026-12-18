@@ -33,7 +33,7 @@ func (r *Repository) DeleteWorker(id string) error {
 }
 
 func (r *Repository) UpdateWorker(w Worker) error {
-	_, err := r.db.Exec("UPDATE workers SET id = ?, username = ?, name = ?, avatar_color = ? WHERE id = ?", w.ID, w.Username, w.Name, w.AvatarColor, w.ID)
+	_, err := r.db.Exec("UPDATE workers SET username = ?, name = ?, avatar_color = ? WHERE id = ?", w.Username, w.Name, w.AvatarColor, w.ID)
 	return err
 }
 
