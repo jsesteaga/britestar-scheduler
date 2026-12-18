@@ -13,6 +13,8 @@ type DayEventNoteProps = {
   onSaveWeekly: (text: string) => void;
   onSaveOneOff: (text: string) => void;
   onResetToWeekly: () => void;
+  // Phones: 16px text and finger-sized buttons (see ShiftCard's `large`).
+  large?: boolean;
 };
 
 /**
@@ -30,6 +32,7 @@ export function DayEventNote({
   onSaveWeekly,
   onSaveOneOff,
   onResetToWeekly,
+  large = false,
 }: DayEventNoteProps) {
   const [draft, setDraft] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -65,7 +68,9 @@ export function DayEventNote({
   }
 
   if (!isAdmin) {
-    return <div className="px-1 text-[10px] font-semibold leading-tight text-brite-amber">{text}</div>;
+    return (
+      <div className={`px-1 font-semibold leading-tight text-brite-amber ${large ? "text-base" : "text-[10px]"}`}>{text}</div>
+    );
   }
 
   const newText = (draft ?? "").trim();
@@ -77,9 +82,15 @@ export function DayEventNote({
         type="button"
         onClick={() => setDraft(text)}
         title={isOneOff ? `Just for ${dateLabel} — click to edit` : `Every ${dayName} — click to edit`}
-        className={`w-full rounded-md px-1 py-0.5 text-[10px] font-semibold leading-tight transition-colors hover:bg-brite-amber/10 ${
+        className={`w-full rounded-md px-1 font-semibold leading-tight transition-colors hover:bg-brite-amber/10 ${
+          large ? "min-h-11 py-2 text-base" : "py-0.5 text-[10px]"
+        } ${
           // Touch screens can't hover, so the "+ Add note" hint stays faintly visible there.
-          text ? "text-brite-amber" : "text-transparent group-hover/day:text-brite-tan/35 pointer-coarse:text-brite-tan/35"
+          text
+            ? "text-brite-amber"
+            : large
+              ? "text-brite-tan/75"
+              : "text-transparent group-hover/day:text-brite-tan/35 pointer-coarse:text-brite-tan/35"
         } ${editing ? "invisible" : ""}`}
       >
         {text || "+ Add note"}
@@ -111,7 +122,7 @@ export function DayEventNote({
               }
             }}
             placeholder="e.g. Trivia Night"
-            className="w-full resize-none rounded border border-brite-tan/15 bg-brite-black px-1.5 py-1 text-center text-[11px] font-semibold leading-tight text-brite-amber placeholder:text-brite-tan/30 focus:border-brite-amber/60 focus:outline-none"
+            className={`w-full resize-none rounded border border-brite-tan/15 bg-brite-black px-1.5 py-1 text-center font-semibold ${large ? "text-base" : "text-[11px]"} leading-tight text-brite-amber placeholder:text-brite-tan/30 focus:border-brite-amber/60 focus:outline-none`}
           />
           <button
             type="button"
@@ -119,7 +130,9 @@ export function DayEventNote({
             // click, so the blur would otherwise fire first as "click away".
             onMouseDown={(e) => e.preventDefault()}
             onClick={requestSave}
-            className="mt-1 w-full rounded bg-brite-red py-0.5 text-[10px] font-semibold text-brite-white hover:bg-brite-red-bright"
+            className={`mt-1 w-full rounded bg-brite-red font-semibold text-brite-white hover:bg-brite-red-bright ${
+              large ? "min-h-11 text-base" : "py-0.5 text-[10px]"
+            }`}
           >
             Save
           </button>
@@ -131,7 +144,7 @@ export function DayEventNote({
                 onResetToWeekly();
                 finish();
               }}
-              className="mt-1 w-full text-[10px] text-brite-tan/45 hover:text-brite-tan"
+              className={`mt-1 w-full hover:text-brite-tan ${large ? "min-h-11 text-base text-brite-tan/80" : "text-[10px] text-brite-tan/45"}`}
             >
               Reset to weekly note
             </button>

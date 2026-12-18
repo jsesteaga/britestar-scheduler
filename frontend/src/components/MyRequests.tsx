@@ -1,5 +1,6 @@
 import type { CoverageRequest, Shift, SwapRequest, TimeOffRequest, Worker } from "../types";
 import { describeShift } from "../utils/time";
+import { mySwaps } from "../utils/requests";
 import { formatFriendlyDate, swapFocus } from "../utils/week";
 import { CardButton, OfferChip, RequestCard, type OpenTarget } from "./RequestCard";
 import { SwapCard } from "./SwapCard";
@@ -25,7 +26,7 @@ type MyRequestsProps = {
 
 const statusPill = (text: string, tone: "amber" | "green" | "tan") => (
   <span
-    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+    className={`rounded-full px-2.5 py-1 text-[11px] max-md:text-sm font-semibold ${
       tone === "green"
         ? "bg-brite-green/15 text-brite-green"
         : tone === "amber"
@@ -108,13 +109,13 @@ export function MyRequests(props: MyRequestsProps) {
           footer={
             <div className="flex flex-wrap items-center gap-2">
               {offers.length === 0 ? (
-                <span className="text-xs italic text-brite-tan/40">No offers yet</span>
+                <span className="text-xs max-md:text-base italic text-brite-tan/40 max-md:text-brite-tan/80">No offers yet</span>
               ) : (
                 <>
                   {offers.map((w) => (
                     <OfferChip key={w.id} worker={w} label={`${w.name} offered to cover!`} />
                   ))}
-                  <span className="text-xs text-brite-tan/45">Your manager will confirm.</span>
+                  <span className="text-xs max-md:text-base text-brite-tan/45 max-md:text-brite-tan/80">Your manager will confirm.</span>
                 </>
               )}
             </div>
@@ -124,13 +125,12 @@ export function MyRequests(props: MyRequestsProps) {
     });
   }
 
-  for (const r of props.swapRequests) {
-    if (r.requestingWorkerId !== me.id && r.targetWorkerId !== me.id) continue;
+  for (const r of mySwaps(props.swapRequests, shifts, workers, me.id, todayISO)) {
     const requester = byId(r.requestingWorkerId);
     const target = byId(r.targetWorkerId);
     const mine = shifts.find((s) => s.id === r.requestingShiftId);
     const theirs = shifts.find((s) => s.id === r.targetShiftId);
-    if (!requester || !target || !mine || !theirs || mine.date < todayISO || theirs.date < todayISO) continue;
+    if (!requester || !target || !mine || !theirs) continue;
     const focus = swapFocus(mine, theirs);
     const asked = r.requestingWorkerId === me.id;
     const waitingOnPartner = r.status === "awaiting-partner";

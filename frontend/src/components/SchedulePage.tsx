@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { eventFor, getDayEvents, saveDayEvents, type DayEvents } from "../data/events";
 import {
@@ -21,6 +21,7 @@ import {
   saveTimeOff,
 } from "../data/scheduleStore";
 import { addWorker, getWorkers, removeWorker, saveWorkers } from "../data/workers";
+import { managerRequestCount, workerRequestCount } from "../utils/requests";
 import { diffShiftNotifications, type PendingNotification } from "../data/notifications";
 import { useHoldDrag, type HoldDragItem, type HoldDropTarget } from "../hooks/useHoldDrag";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -65,12 +66,13 @@ import { CoverageBoard } from "./CoverageBoard";
 import { DayTimeOff } from "./DayTimeOff";
 import { ManagerRequests } from "./ManagerRequests";
 import { MonthView } from "./MonthView";
+import { MyShifts, RequestActions } from "./MyShifts";
 import type { OpenTarget } from "./RequestCard";
 import { MyRequests } from "./MyRequests";
 import { NotificationCenter } from "./NotificationCenter";
 import { FinalizeButton, ScheduleInTheWorks, type PostState } from "./PostStatus";
 import { SetAvailabilityPanel } from "./SetAvailabilityPanel";
-import { ShiftQuickMenu, type QuickMenuKind, type ShiftMenuBase } from "./ShiftQuickMenu";
+import type { ShiftMenuBase } from "./ShiftQuickMenu";
 import {
   ShiftCard,
   type BartenderMenu,
@@ -87,8 +89,6 @@ import { TimeOffDialog } from "./TimeOffDialog";
 import { Avatar } from "./ui/Avatar";
 import { InstallAppLink } from "./InstallAppPrompt";
 import { HoldDragGhost } from "./HoldDragGhost";
-import { WeekOverview } from "./WeekOverview";
-import { Sheet } from "./ui/Sheet";
 import { WorkerPickerList } from "./WorkerPickerList";
 import { Button, ShortLabel } from "./ui/Button";
 import { Modal } from "./ui/Modal";
@@ -213,21 +213,16 @@ export function SchedulePage() {
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   // Tablet width and up: seven full day columns (their cards tighten up as
-  // the columns narrow). Phones: no room for that, so the week shows as a
-  // compact overview (WeekOverview) and a day's full editor opens in a sheet.
-  // sheetDay is the day that sheet is showing (null = closed).
+  // the columns narrow). Phones: no room for that at a readable size, so the
+  // week is a vertical list of full-width day cards with big text instead.
   const isWide = useMediaQuery("(min-width: 768px)");
-  const [sheetDay, setSheetDay] = useState<Day | null>(null);
+  // Phones: which tab of the bottom bar is showing. Wide screens show
+  // everything at once and ignore it.
+  const [phoneTab, setPhoneTab] = useState<PhoneTab>("schedule");
   // Press-and-hold dragging of names, for touch screens at every size.
   const holdDrag = useHoldDrag((item, target) => handleHoldDrop(item, target));
-  // A menu opened from a name/time/"+" tap in the phone week grid.
-  const [quickMenu, setQuickMenu] = useState<{
-    shiftId: string;
-    kind: QuickMenuKind;
-    x: number;
-    y: number;
-    workerId?: string;
-  } | null>(null);
+  // Phones: the manager toolbar's "More" menu (less-used actions).
+  const [moreMenu, setMoreMenu] = useState<{ x: number; y: number } | null>(null);
   const [dayMenu, setDayMenu] = useState<{ x: number; y: number; date: string; label: string } | null>(
     null,
   );
@@ -1361,9 +1356,13 @@ export function SchedulePage() {
 
   function handleSelectDateFromMonth(date: Date) {
     setWeekOffset(weekOffsetForDate(date));
-    // Small screens: open that day's editor too, so it's not one more tap.
-    if (!isWide) setSheetDay(dateToDayName(date));
     setViewMode("week");
+    setPhoneTab("schedule");
+    // Phones: bring that day's card into view (the list is long).
+    if (!isWide) {
+      const id = `day-${toISODate(date)}`;
+      window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
   }
 
   // From a request card: show that week, scroll to the shift, and pulse it
@@ -1387,7 +1386,10 @@ export function SchedulePage() {
     setFlashShiftIds([]);
     window.setTimeout(() => {
       const target =
-        (shiftIds[0] && document.getElementById(`shift-${shiftIds[0]}`)) || document.getElementById("week-grid");
+        (shiftIds[0] && document.getElementById(`shift-${shiftIds[0]}`)) ||
+        // Phones: the day's own card (wide screens have no such id).
+        document.getElementById(`day-${date}`) ||
+        document.getElementById("week-grid");
       target?.scrollIntoView({ behavior: "smooth", block: "center" });
       setFlashShiftIds(shiftIds);
     }, 60);
@@ -1477,6 +1479,12 @@ export function SchedulePage() {
     )
     .sort((a, b) => a.date.localeCompare(b.date) || nightMinutes(a.start) - nightMinutes(b.start));
 
+  // The number on the phone tab bar's Requests tab — counted with the same
+  // rules the request lists use (utils/requests), so the two always agree.
+  const pendingRequestCount = isAdmin
+    ? managerRequestCount({ timeOff, coverageRequests, swapRequests }, shifts, workers, todayISO)
+    : workerRequestCount({ coverageRequests, swapRequests }, shifts, workers, currentWorker.id, todayISO);
+
   const shiftMenuActions: ShiftMenuActions = {
     onAddWorker: handleAddWorkerToShift,
     onRemoveWorker: handleRemoveWorkerFromShift,
@@ -1510,6 +1518,7 @@ export function SchedulePage() {
         onSaveWeekly={(text) => handleSaveWeeklyEvent(day, text)}
         onSaveOneOff={(text) => handleSaveOneOffEvent(date, text)}
         onResetToWeekly={() => handleResetEventToWeekly(date)}
+        large={!isWide}
       />
     );
   }
@@ -1543,7 +1552,12 @@ export function SchedulePage() {
     const { date, dayTimeOff } = dayInfo(day);
     return (
       <>
-        <DayTimeOff requests={dayTimeOff} workers={workers} onOpen={isAdmin ? setEditingTimeOffId : undefined} />
+        <DayTimeOff
+          requests={dayTimeOff}
+          workers={workers}
+          onOpen={isAdmin ? setEditingTimeOffId : undefined}
+          large={!isWide}
+        />
         {shifts
           .filter((shift) => shift.date === date)
           .map((shift) => (
@@ -1559,34 +1573,24 @@ export function SchedulePage() {
               flash={flashShiftIds.includes(shift.id)}
               selected={!!selected?.shiftIds.includes(shift.id)}
               holdDrag={isAdmin ? holdDrag : undefined}
+              large={!isWide}
             />
           ))}
         {isAdmin && (
           <button
             type="button"
             onClick={() => handleAddShift(date)}
-            className="rounded-lg border border-dashed border-brite-tan/20 py-1.5 text-xs font-semibold text-brite-tan/50 hover:border-brite-tan/40 hover:text-brite-tan pointer-coarse:py-2.5"
+            className={
+              isWide
+                ? "rounded-lg border border-dashed border-brite-tan/20 py-1.5 text-xs font-semibold text-brite-tan/50 hover:border-brite-tan/40 hover:text-brite-tan pointer-coarse:py-2.5"
+                : "min-h-12 rounded-lg border border-dashed border-brite-tan/35 text-base font-semibold text-brite-cream"
+            }
           >
             + Add shift
           </button>
         )}
       </>
     );
-  }
-
-  // Day sheet's ‹ › buttons, rolling over into the previous/next week.
-  function stepSheetDay(delta: number) {
-    if (!sheetDay) return;
-    const i = DAYS.indexOf(sheetDay) + delta;
-    if (i < 0) {
-      setWeekOffset((w) => w - 1);
-      setSheetDay("Sun");
-    } else if (i >= DAYS.length) {
-      setWeekOffset((w) => w + 1);
-      setSheetDay("Mon");
-    } else {
-      setSheetDay(DAYS[i]);
-    }
   }
 
   const requestsSection = (
@@ -1767,40 +1771,74 @@ export function SchedulePage() {
               })}
             </div>
           ) : (
-            // No room for seven full columns: the week as a compact overview;
-            // tapping a day opens its full editor in a sheet (below).
-            <div id="week-grid">
-              <WeekOverview
-                weekOffset={weekOffset}
-                weekDates={weekDates}
-                shifts={shifts}
-                workers={workers}
-                timeOff={timeOff}
-                hasNote={(day, date) => !!eventFor(dayEvents, day, date)}
-                toneFor={(shift) => coverageFor(shift).coverage?.tone}
-                highlightWorkerId={isAdmin ? undefined : currentWorker.id}
-                todayISO={todayISO}
-                selectedDay={sheetDay}
-                onOpenDay={setSheetDay}
-                onSwipeWeek={(delta) => setWeekOffset((w) => w + delta)}
-                holdDrag={isAdmin ? holdDrag : undefined}
-                onShiftTap={
-                  isAdmin
-                    ? (shiftId, kind, at, workerId) => setQuickMenu({ shiftId, kind, ...at, workerId })
-                    : undefined
-                }
-                onAddShift={isAdmin ? handleAddShift : undefined}
-                onDayMenu={
-                  isAdmin
-                    ? (day, at) =>
-                        setDayMenu({
-                          ...at,
-                          date: toISODate(weekDates[day]),
-                          label: `${day} ${formatShortDate(weekDates[day])}`,
-                        })
-                    : undefined
-                }
-              />
+            // Phones: one full-width card per day, top to bottom, with the
+            // same shift cards as the wide grid at a readable size.
+            <div id="week-grid" className="flex flex-col gap-4">
+              {DAYS.map((day) => {
+                const { date } = dayInfo(day);
+                const isToday = date === todayISO;
+                const dayShiftCount = shifts.filter((s) => s.date === date).length;
+                return (
+                  <section
+                    key={day}
+                    id={`day-${date}`}
+                    aria-labelledby={`day-${date}-title`}
+                    // Where a press-and-hold shift drag can land (see useHoldDrag).
+                    data-drop-day={date}
+                    className={`@container scroll-mt-4 rounded-2xl border p-3 ${
+                      selected?.dates.includes(date)
+                        ? "border-brite-amber/70 bg-brite-amber/[0.06]"
+                        : isToday
+                          ? "border-brite-red-bright/60 bg-brite-black-soft/60"
+                          : "border-brite-tan/15 bg-brite-black-soft/40"
+                    } ${
+                      holdDrag.dragged?.kind === "shift" && holdDrag.target?.date === date && !holdDrag.target.shiftId
+                        ? "ring-2 ring-brite-amber/50"
+                        : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h2 id={`day-${date}-title`} className="text-xl font-bold text-brite-white">
+                          {DAY_FULL_NAMES[day]}
+                          {isToday && (
+                            <span className="ml-2 rounded-full bg-brite-red px-2.5 py-0.5 align-middle text-base font-bold text-brite-white">
+                              Today
+                            </span>
+                          )}
+                        </h2>
+                        <div className="text-base text-brite-tan/85">
+                          {weekDates[day].toLocaleDateString(undefined, { month: "long", day: "numeric" })}
+                        </div>
+                      </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            setDayMenu({
+                              x: rect.left,
+                              y: rect.bottom + 4,
+                              date,
+                              label: `${day} ${formatShortDate(weekDates[day])}`,
+                            });
+                          }}
+                          className="min-h-11 shrink-0 rounded-full border border-brite-tan/30 px-4 text-base font-semibold text-brite-cream"
+                        >
+                          Day options
+                        </button>
+                      )}
+                    </div>
+                    <div className="mt-1">{renderDayNote(day)}</div>
+                    <div className="mt-3 flex flex-col gap-3">
+                      {renderDayShifts(day)}
+                      {!isAdmin && dayShiftCount === 0 && (
+                        <p className="text-base text-brite-tan/80">No shifts this day.</p>
+                      )}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </div>
@@ -1868,14 +1906,19 @@ export function SchedulePage() {
           />
           <Link
             to="/"
-            className="ml-1 whitespace-nowrap text-xs font-semibold text-brite-tan/50 hover:text-brite-tan sm:ml-2"
+            className="ml-1 whitespace-nowrap text-xs font-semibold text-brite-tan/50 hover:text-brite-tan sm:ml-2 pointer-coarse:-my-2 pointer-coarse:px-1 pointer-coarse:py-3 pointer-coarse:text-sm pointer-coarse:text-brite-tan/70"
           >
             Log out
           </Link>
         </div>
       </header>
 
-      <main className="relative p-4 sm:p-6">
+      {/* Phones: bottom padding so the tab bar never covers the end of the page. */}
+      <main className="relative p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-6">
+        {/* Week/month controls and the manager's panels belong to the schedule
+            tab on phones; the other tabs get a plain page instead. */}
+        {(isWide || phoneTab === "schedule") && (
+        <>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             {viewMode === "week" ? (
@@ -1883,7 +1926,7 @@ export function SchedulePage() {
                 <button
                   type="button"
                   onClick={() => setWeekOffset((w) => w - 1)}
-                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan"
+                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:text-base"
                   aria-label="Previous week"
                 >
                   ←
@@ -1896,7 +1939,7 @@ export function SchedulePage() {
                     <button
                       type="button"
                       onClick={() => setWeekOffset(0)}
-                      className="text-xs text-brite-tan/50 hover:text-brite-tan"
+                      className="text-xs text-brite-tan/50 hover:text-brite-tan pointer-coarse:py-1 pointer-coarse:text-sm"
                     >
                       Back to this week
                     </button>
@@ -1905,7 +1948,7 @@ export function SchedulePage() {
                 <button
                   type="button"
                   onClick={() => setWeekOffset((w) => w + 1)}
-                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan"
+                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:text-base"
                   aria-label="Next week"
                 >
                   →
@@ -1916,7 +1959,7 @@ export function SchedulePage() {
                 <button
                   type="button"
                   onClick={() => setMonthOffset((m) => m - 1)}
-                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan"
+                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:text-base"
                   aria-label="Previous month"
                 >
                   ←
@@ -1925,7 +1968,7 @@ export function SchedulePage() {
                 <button
                   type="button"
                   onClick={() => setMonthOffset((m) => m + 1)}
-                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan"
+                  className="rounded-md border border-brite-tan/15 px-2.5 py-1 text-sm text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:text-base"
                   aria-label="Next month"
                 >
                   →
@@ -1937,7 +1980,7 @@ export function SchedulePage() {
               <button
                 type="button"
                 onClick={() => setViewMode("week")}
-                className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors pointer-coarse:py-2 md:pointer-coarse:text-sm max-md:text-base ${
                   viewMode === "week"
                     ? "bg-brite-red text-brite-white"
                     : "text-brite-tan/60 hover:text-brite-tan"
@@ -1948,7 +1991,7 @@ export function SchedulePage() {
               <button
                 type="button"
                 onClick={() => setViewMode("month")}
-                className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors pointer-coarse:py-2 md:pointer-coarse:text-sm max-md:text-base ${
                   viewMode === "month"
                     ? "bg-brite-red text-brite-white"
                     : "text-brite-tan/60 hover:text-brite-tan"
@@ -1967,13 +2010,14 @@ export function SchedulePage() {
                 onClick={handleUndo}
                 disabled={history.length === 0}
                 aria-label="Undo"
-                className="rounded-lg border border-brite-tan/15 px-2.5 py-1.5 text-xs font-semibold text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan disabled:opacity-30 sm:text-sm"
+                className="rounded-lg border border-brite-tan/15 px-2.5 py-1.5 text-xs font-semibold text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan disabled:opacity-30 sm:text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:text-base"
               >
-                ↺<span className="hidden sm:inline"> Undo</span>
+                ↺ Undo
               </button>
             )}
             {isAdmin && (
-              <Button variant="ghost" size="sm" onClick={() => setShowManageWorkers((v) => !v)}>
+              // Phones: this and the next three live in the "More" menu instead.
+              <Button variant="ghost" size="sm" className="max-md:hidden" onClick={() => setShowManageWorkers((v) => !v)}>
                 {showManageWorkers ? (
                   <ShortLabel short="Hide" long="Hide bartenders" />
                 ) : (
@@ -1985,6 +2029,7 @@ export function SchedulePage() {
               <Button
                 variant="ghost"
                 size="sm"
+                className="max-md:hidden"
                 aria-haspopup="menu"
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -1995,7 +2040,12 @@ export function SchedulePage() {
               </Button>
             )}
             {isAdmin && viewMode === "week" && (
-              <Button variant="ghost" size="sm" onClick={() => openCopyFromPreviousWeek(toISODate(monday))}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="max-md:hidden"
+                onClick={() => openCopyFromPreviousWeek(toISODate(monday))}
+              >
                 <ShortLabel short="Copy last wk" long="Copy last week" />
               </Button>
             )}
@@ -2003,7 +2053,7 @@ export function SchedulePage() {
                 manager sends the week to the group chat as an image.
                 Remove this button and ShareScheduleDialog then. */}
             {isAdmin && viewMode === "week" && (
-              <Button variant="ghost" size="sm" onClick={() => setShowShare(true)}>
+              <Button variant="ghost" size="sm" className="max-md:hidden" onClick={() => setShowShare(true)}>
                 <ShortLabel short="Share" long="Share schedule" />
               </Button>
             )}
@@ -2016,6 +2066,20 @@ export function SchedulePage() {
                 onPost={handlePostWeek}
                 onUnpost={handleUnpostWeek}
               />
+            )}
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="md:hidden"
+                aria-haspopup="menu"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setMoreMenu({ x: rect.left, y: rect.bottom + 4 });
+                }}
+              >
+                More ▾
+              </Button>
             )}
             {!isAdmin &&
               (
@@ -2030,7 +2094,10 @@ export function SchedulePage() {
                   key={tab}
                   variant="ghost"
                   size="sm"
-                  className={requestTab === tab ? "border-brite-amber text-brite-amber hover:border-brite-amber" : ""}
+                  // Phones: these are on the My shifts and Requests tabs instead.
+                  className={`max-md:hidden ${
+                    requestTab === tab ? "border-brite-amber text-brite-amber hover:border-brite-amber" : ""
+                  }`}
                   onClick={() => setRequestTab(requestTab === tab ? null : tab)}
                 >
                   <ShortLabel short={short} long={long} />
@@ -2042,11 +2109,11 @@ export function SchedulePage() {
         {viewMode === "week" && !isAdmin && (
           <div className="mb-3">
             {postedWeek ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-brite-green/30 bg-brite-green/10 px-3 py-1 text-xs font-semibold text-brite-green">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-brite-green/30 bg-brite-green/10 px-3 py-1 text-xs font-semibold text-brite-green max-md:text-base">
                 ✓ Finalized · {formatPostedAt(postedWeek.postedAt)}
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-brite-amber/30 bg-brite-amber/10 px-3 py-1 text-xs font-semibold text-brite-amber">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-brite-amber/30 bg-brite-amber/10 px-3 py-1 text-xs font-semibold text-brite-amber max-md:text-base">
                 ● Work in progress
               </span>
             )}
@@ -2076,6 +2143,9 @@ export function SchedulePage() {
             weekDates={weekDates}
             weekLabel={weekOffset === 0 ? "this week" : weekLabel}
           />
+        )}
+
+        </>
         )}
 
         {!isAdmin && (requestTab === "availability" || requestTab === "timeoff") && (
@@ -2117,8 +2187,45 @@ export function SchedulePage() {
           </>
         ) : (
           <>
-            {calendarSection}
-            <div className="mt-6">{requestsSection}</div>
+            {phoneTab === "schedule" && calendarSection}
+            {phoneTab === "mine" && !isAdmin && (
+              <MyShifts
+                me={currentWorker}
+                workers={workers}
+                upcoming={myShifts
+                  .filter((s) => s.date >= todayISO)
+                  .sort((a, b) => a.date.localeCompare(b.date) || nightMinutes(a.start) - nightMinutes(b.start))}
+                todayISO={todayISO}
+                isFinalized={(date) => mondayKeyFor(date) in postedWeeks}
+                offeredShiftIds={alreadyOffered}
+                onOpenDay={(date) => handleSelectDateFromMonth(fromISODate(date))}
+                onAction={(tab) => {
+                  setRequestTab(tab);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+              />
+            )}
+            {phoneTab === "requests" && (
+              <>
+                <h2 className="mb-4 text-2xl font-bold text-brite-white">Requests</h2>
+                {requestsSection}
+                {!isAdmin && pendingRequestCount === 0 && (
+                  <p className="text-base text-brite-tan/70">Nothing waiting on you right now.</p>
+                )}
+                {!isAdmin && (
+                  <RequestActions
+                    className="mt-6"
+                    onAction={(tab) => {
+                      setRequestTab(tab);
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                  />
+                )}
+                {isAdmin && pendingRequestCount === 0 && (
+                  <p className="text-base text-brite-tan/70">No requests waiting. You're all caught up.</p>
+                )}
+              </>
+            )}
           </>
         )}
 
@@ -2179,7 +2286,7 @@ export function SchedulePage() {
           <div
             role="status"
             // bottom: clear of the iPhone home bar when installed.
-            className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] left-1/2 z-[70] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-brite-tan/25 bg-brite-black-soft py-2 pl-4 pr-4 text-sm text-brite-cream shadow-2xl shadow-black/60"
+            className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-1/2 z-[70] md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 items-center gap-3 rounded-full border border-brite-tan/25 bg-brite-black-soft py-2 pl-4 pr-4 text-sm text-brite-cream shadow-2xl shadow-black/60"
           >
             <span className="text-center">{toast.message}</span>
             {toast.undo && (
@@ -2195,81 +2302,6 @@ export function SchedulePage() {
               </button>
             )}
           </div>
-        )}
-
-        {quickMenu &&
-          (() => {
-            const shift = shifts.find((s) => s.id === quickMenu.shiftId);
-            if (!shift) return null;
-            return (
-              <ShiftQuickMenu
-                key={`${quickMenu.shiftId}-${quickMenu.kind}-${quickMenu.workerId ?? ""}`}
-                kind={quickMenu.kind}
-                x={quickMenu.x}
-                y={quickMenu.y}
-                focusWorkerId={quickMenu.workerId}
-                onClose={() => setQuickMenu(null)}
-                {...shiftMenuBase(shift, dateToDayName(fromISODate(shift.date)))}
-              />
-            );
-          })()}
-
-        {/* Small screens: one day's full editor, opened from the week overview. */}
-        {!isWide && viewMode === "week" && sheetDay && (
-          <Sheet onClose={() => setSheetDay(null)} labelledBy="day-sheet-title">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => stepSheetDay(-1)}
-                aria-label="Previous day"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-brite-tan/70 hover:bg-brite-tan/10 active:bg-brite-tan/10"
-              >
-                ‹
-              </button>
-              <div className="min-w-0 flex-1 text-center">
-                <h2 id="day-sheet-title" className="text-base font-bold text-brite-white">
-                  {DAY_FULL_NAMES[sheetDay]}
-                  {toISODate(weekDates[sheetDay]) === todayISO && (
-                    <span className="ml-2 rounded-full bg-brite-red px-2 py-0.5 align-middle text-[10px] font-bold uppercase text-brite-white">
-                      Today
-                    </span>
-                  )}
-                </h2>
-                <div className="text-sm text-brite-tan/80">
-                  {formatShortDate(weekDates[sheetDay])}
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => stepSheetDay(1)}
-                aria-label="Next day"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-brite-tan/70 hover:bg-brite-tan/10 active:bg-brite-tan/10"
-              >
-                ›
-              </button>
-            </div>
-            <div className="mt-1 text-center">{renderDayNote(sheetDay)}</div>
-            <div className="@container mt-3 flex flex-col gap-2">{renderDayShifts(sheetDay)}</div>
-            {isAdmin && (
-              // On a computer these live on a right-click of the day; touch
-              // screens have no right-click, so they get a button.
-              <button
-                type="button"
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setDayMenu({
-                    x: rect.left,
-                    y: rect.top - 8,
-                    date: toISODate(weekDates[sheetDay]),
-                    label: `${sheetDay} ${formatShortDate(weekDates[sheetDay])}`,
-                  });
-                }}
-                className="mt-3 w-full rounded-lg py-2 text-xs font-semibold text-brite-tan/50 hover:text-brite-tan"
-              >
-                ⋯ Day options (sort, clear, delete)
-              </button>
-            )}
-          </Sheet>
         )}
 
         {showShare && (
@@ -2321,6 +2353,47 @@ export function SchedulePage() {
           />
         )}
 
+        {moreMenu && (
+          <Popover x={moreMenu.x} y={moreMenu.y} onClose={() => setMoreMenu(null)} className="w-64">
+            <MenuItem
+              icon="👥"
+              label={showManageWorkers ? "Hide bartenders" : "Manage bartenders"}
+              onClick={() => {
+                setShowManageWorkers((v) => !v);
+                setMoreMenu(null);
+              }}
+            />
+            <MenuItem
+              icon="🗓"
+              label="Availability…"
+              onClick={() => {
+                // Opens the same availability menu as the wide-screen button.
+                setAvailabilityMenu(moreMenu);
+                setMoreMenu(null);
+              }}
+            />
+            {viewMode === "week" && (
+              <MenuItem
+                icon="⧉"
+                label="Copy last week"
+                onClick={() => {
+                  openCopyFromPreviousWeek(toISODate(monday));
+                  setMoreMenu(null);
+                }}
+              />
+            )}
+            {viewMode === "week" && (
+              <MenuItem
+                icon="⇪"
+                label="Share schedule"
+                onClick={() => {
+                  setShowShare(true);
+                  setMoreMenu(null);
+                }}
+              />
+            )}
+          </Popover>
+        )}
         {availabilityMenu && (
           <Popover
             x={availabilityMenu.x}
@@ -2421,7 +2494,96 @@ export function SchedulePage() {
         <HoldDragGhost drag={holdDrag} />
         <InstallAppLink />
       </main>
+
+      {!isWide && (
+        <PhoneTabBar
+          tabs={
+            isAdmin
+              ? [
+                  { id: "schedule", label: "Schedule", icon: "calendar" },
+                  { id: "requests", label: "Requests", icon: "inbox", badge: pendingRequestCount },
+                ]
+              : [
+                  { id: "schedule", label: "Schedule", icon: "calendar" },
+                  { id: "mine", label: "My shifts", icon: "person" },
+                  { id: "requests", label: "Requests", icon: "inbox", badge: pendingRequestCount },
+                ]
+          }
+          active={phoneTab}
+          onSelect={(tab) => {
+            setPhoneTab(tab);
+            // A half-filled request form belongs to the tab it was opened from.
+            setRequestTab(null);
+            window.scrollTo({ top: 0 });
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+type PhoneTab = "schedule" | "mine" | "requests";
+
+const TAB_ICONS: Record<"calendar" | "person" | "inbox", ReactNode> = {
+  calendar: (
+    <path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z" />
+  ),
+  person: <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0" />,
+  inbox: <path d="M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-6l1-8Z" />,
+};
+
+/** Phones: the app's sections as a bottom tab bar, labelled, in thumb reach. */
+function PhoneTabBar({
+  tabs,
+  active,
+  onSelect,
+}: {
+  tabs: { id: PhoneTab; label: string; icon: keyof typeof TAB_ICONS; badge?: number }[];
+  active: PhoneTab;
+  onSelect: (tab: PhoneTab) => void;
+}) {
+  return (
+    <nav
+      aria-label="Sections"
+      className="fixed inset-x-0 bottom-0 z-50 flex border-t border-brite-tan/15 bg-brite-black-soft/95 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur"
+    >
+      {tabs.map((tab) => {
+        const on = tab.id === active;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => onSelect(tab.id)}
+            aria-current={on ? "page" : undefined}
+            className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[15px] font-semibold transition-colors ${
+              on ? "text-brite-white" : "text-brite-tan/60 active:text-brite-tan"
+            }`}
+          >
+            {on && <span className="absolute inset-x-6 top-0 h-0.5 rounded-full bg-brite-red-bright" />}
+            <span className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-6 w-6"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                {TAB_ICONS[tab.icon]}
+              </svg>
+              {!!tab.badge && (
+                <span className="absolute -right-3 -top-1.5 min-w-5 rounded-full bg-brite-red px-1.5 text-center text-xs font-bold leading-5 text-brite-white">
+                  {tab.badge}
+                </span>
+              )}
+            </span>
+            {tab.label}
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 

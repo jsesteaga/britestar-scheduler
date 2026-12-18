@@ -54,8 +54,8 @@ function NotificationRow({
         {style.icon}
       </span>
       <div className="min-w-0 flex-1">
-        <p className={`text-[13px] leading-snug ${n.read ? "text-brite-tan/70" : "text-brite-white"}`}>{n.text}</p>
-        <p className="mt-0.5 text-[11px] text-brite-tan/40">{timeAgo(n.createdAt)}</p>
+        <p className={`text-[13px] leading-snug pointer-coarse:text-base ${n.read ? "text-brite-tan/70" : "text-brite-white"}`}>{n.text}</p>
+        <p className="mt-0.5 text-[11px] text-brite-tan/40 pointer-coarse:text-xs pointer-coarse:text-brite-tan/60">{timeAgo(n.createdAt)}</p>
         {actions && <div className="mt-1.5">{actions}</div>}
       </div>
       {!n.read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-brite-red-bright" />}
@@ -86,7 +86,7 @@ export function NotificationCenter({
           setList({ x: rect.right - 320, y: rect.bottom + 6 });
         }}
         aria-label={`Notifications${unread.length ? ` (${unread.length} new)` : ""}`}
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-brite-tan/15 text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan"
+        className="relative flex h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full border border-brite-tan/15 text-brite-tan/70 hover:border-brite-tan/40 hover:text-brite-tan"
       >
         <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -107,7 +107,7 @@ export function NotificationCenter({
             setList(null);
             onMarkAllRead();
           }}
-          className="w-80"
+          className="w-80 max-w-[calc(100vw-16px)]"
         >
           <div className="flex items-center justify-between px-3 pb-1.5 pt-0.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-brite-tan/55">Updates</span>
@@ -118,7 +118,7 @@ export function NotificationCenter({
                   onClearAll();
                   setList(null);
                 }}
-                className="text-[11px] font-semibold text-brite-tan/45 hover:text-brite-tan"
+                className="text-[11px] font-semibold text-brite-tan/45 hover:text-brite-tan pointer-coarse:-my-2 pointer-coarse:px-2 pointer-coarse:py-3 pointer-coarse:text-sm"
               >
                 Clear all
               </button>

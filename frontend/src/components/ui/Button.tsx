@@ -20,7 +20,8 @@ const variantClasses: Record<ButtonVariant, string> = {
 
 const sizeClasses: Record<ButtonSize, string> = {
   md: "rounded-lg px-4 py-2.5 tracking-wide",
-  sm: "rounded-lg px-3 py-1.5 text-xs sm:text-sm",
+  // Touch screens: at least 44px tall and 14px text, so it's easy to hit and read.
+  sm: "rounded-lg px-3 py-1.5 text-xs sm:text-sm pointer-coarse:min-h-11 pointer-coarse:text-sm",
 };
 
 export function Button({

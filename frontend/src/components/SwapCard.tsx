@@ -25,9 +25,9 @@ function SwapSide({ worker, shift }: { worker: Worker; shift: Shift }) {
       <div className="min-w-0">
         <div className="flex items-center gap-1.5">
           <Avatar name={worker.name} color={worker.avatarColor} size="sm" />
-          <span className="truncate text-sm font-semibold text-brite-white">{worker.name}</span>
+          <span className="truncate text-sm max-md:text-base font-semibold text-brite-white">{worker.name}</span>
         </div>
-        <span className="mt-1 inline-block whitespace-nowrap rounded-full border border-brite-tan/15 bg-brite-black/40 px-2 py-0.5 text-[11px] font-bold text-brite-cream">
+        <span className="mt-1 inline-block whitespace-nowrap rounded-full border border-brite-tan/15 bg-brite-black/40 px-2 py-0.5 text-[11px] max-md:text-sm font-bold text-brite-cream">
           {formatCompactTime(shift.start)}–{formatCompactTime(shift.end)}
         </span>
       </div>
@@ -55,17 +55,17 @@ export function SwapCard({ requester, target, requesterShift, targetShift, actio
       } ${onOpen ? "cursor-pointer transition-colors hover:border-brite-tan/35" : ""}`}
     >
       <div className="mb-2.5 flex items-center gap-2">
-        <span className="rounded-full bg-brite-tan/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brite-tan">
+        <span className="rounded-full bg-brite-tan/10 px-2 py-0.5 text-[10px] max-md:text-xs font-bold uppercase tracking-wide text-brite-tan">
           Swap
         </span>
-        <span className="text-[11px] text-brite-tan/45">{relativeDayLabel(soonest)}</span>
+        <span className="text-[11px] max-md:text-sm text-brite-tan/45 max-md:text-brite-tan/80">{relativeDayLabel(soonest)}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <SwapSide worker={requester} shift={requesterShift} />
         <span
           aria-label="swaps with"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brite-amber/30 bg-brite-amber/10 text-sm font-bold text-brite-amber"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brite-amber/30 bg-brite-amber/10 text-sm max-md:text-base font-bold text-brite-amber"
         >
           ⇄
         </span>
@@ -78,7 +78,7 @@ export function SwapCard({ requester, target, requesterShift, targetShift, actio
         )}
       </div>
 
-      {note && <p className="mt-2.5 text-[11px] text-brite-tan/45">{note}</p>}
+      {note && <p className="mt-2.5 text-[11px] max-md:text-sm text-brite-tan/45 max-md:text-brite-tan/80">{note}</p>}
     </article>
   );
 }

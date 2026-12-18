@@ -47,6 +47,10 @@ type ShiftCardProps = {
   selected?: boolean;
   // Manager: touch-screen press-and-hold dragging of names (see useHoldDrag).
   holdDrag?: HoldDrag;
+  // Phones: full-width card with big text (16px names, 16px times) and
+  // finger-sized buttons, for people who'd otherwise have to squint.
+  // Off (the default) keeps the compact desktop/tablet card exactly as is.
+  large?: boolean;
 };
 
 type MenuState = { x: number; y: number; focusWorkerId?: string };
@@ -120,6 +124,7 @@ export function ShiftCard({
   flash,
   selected,
   holdDrag,
+  large = false,
 }: ShiftCardProps) {
   // Computers drag with the browser's own drag and drop. Touch screens can't,
   // so there names use press-and-hold instead (holdDrag) and nothing is
@@ -284,7 +289,7 @@ export function ShiftCard({
             }
           : undefined
       }
-      className={`group relative overflow-hidden rounded-lg @[7rem]:p-1.5 @[9.5rem]:p-2.5 border-l-[3px] border-y border-r border-y-brite-tan/10 border-r-brite-tan/10 p-1 transition-[background-color,border-color,opacity] ${
+      className={`group relative overflow-hidden rounded-lg ${large ? "p-3" : "@[7rem]:p-1.5 @[9.5rem]:p-2.5 p-1"} border-l-[3px] border-y border-r border-y-brite-tan/10 border-r-brite-tan/10 transition-[background-color,border-color,opacity] ${
         isBeingDragged || (held?.kind === "shift" && held.shiftId === shift.id) ? "opacity-40" : ""
       } ${nativeDrag ? "cursor-grab active:cursor-grabbing" : ""} ${
         isDragOver || (holdOver && !holdOver.workerId)
@@ -313,7 +318,7 @@ export function ShiftCard({
 
       {/* nowrap + tight gaps: in narrow columns "5:30–8:30" used to break
           onto two lines inside its bubble. */}
-      <div className="mb-1.5 flex items-center justify-between gap-1">
+      <div className={`flex items-center justify-between gap-1 ${large ? "mb-2.5" : "mb-1.5"}`}>
         {isAdmin ? (
           <button
             type="button"
@@ -324,7 +329,9 @@ export function ShiftCard({
               setTimeEdit({ x: rect.left, y: rect.bottom + 4 });
             }}
             title="Click to change the time"
-            className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[11px] font-bold transition-colors @[9.5rem]:px-2 @[9.5rem]:text-xs ${
+            className={`shrink-0 whitespace-nowrap rounded-full border font-bold transition-colors ${
+              large ? "min-h-11 px-4 text-base" : "px-1.5 py-0.5 text-[11px] @[9.5rem]:px-2 @[9.5rem]:text-xs"
+            } ${
               timeEdit
                 ? "border-brite-amber/70 bg-brite-amber/10 text-brite-amber"
                 : "border-brite-tan/15 bg-brite-black/40 text-brite-cream hover:border-brite-amber/50 hover:text-brite-white"
@@ -333,7 +340,11 @@ export function ShiftCard({
             {formatCompactTime(shift.start)}–{formatCompactTime(shift.end)}
           </button>
         ) : (
-          <span className="shrink-0 whitespace-nowrap rounded-full border border-brite-tan/15 bg-brite-black/40 px-1.5 py-0.5 text-[11px] font-bold text-brite-cream @[9.5rem]:px-2 @[9.5rem]:text-xs">
+          <span
+            className={`shrink-0 whitespace-nowrap rounded-full border border-brite-tan/15 bg-brite-black/40 font-bold text-brite-cream ${
+              large ? "px-3 py-1 text-base" : "px-1.5 py-0.5 text-[11px] @[9.5rem]:px-2 @[9.5rem]:text-xs"
+            }`}
+          >
             {formatCompactTime(shift.start)}–{formatCompactTime(shift.end)}
           </span>
         )}
@@ -345,9 +356,13 @@ export function ShiftCard({
               aria-label="Shift options"
               title="Shift options (or right-click the shift)"
               // Bigger hit area on touch screens — a fingertip is wider than a ⋯.
-              className="px-0.5 leading-none text-brite-tan/30 hover:text-brite-tan pointer-coarse:-my-1 pointer-coarse:px-2 pointer-coarse:py-1 pointer-coarse:text-brite-tan/60"
+              className={
+                large
+                  ? "min-h-11 rounded-full border border-brite-tan/30 px-4 text-base font-semibold text-brite-cream"
+                  : "px-0.5 leading-none text-brite-tan/30 hover:text-brite-tan pointer-coarse:-my-1 pointer-coarse:px-2 pointer-coarse:py-1 pointer-coarse:text-brite-tan/60"
+              }
             >
-              ⋯
+              {large ? "Options" : "⋯"}
             </button>
           </div>
         )}
@@ -357,7 +372,9 @@ export function ShiftCard({
         (() => {
           // max-w-full + truncate: in narrow day columns a long label
           // ("Needs coverage · 1 offer") trims with … instead of spilling out.
-          const pill = `mb-1.5 inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${HIGHLIGHT[coverage.tone].tag}`;
+          const pill = `inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full font-bold uppercase tracking-wide ${
+            large ? "mb-2.5 px-3 py-1 text-base" : "mb-1.5 px-2 py-0.5 text-[10px]"
+          } ${HIGHLIGHT[coverage.tone].tag}`;
           const content = (
             <>
               {HIGHLIGHT[coverage.tone].icon} <span className="truncate">{coverage.label}</span>
@@ -393,7 +410,7 @@ export function ShiftCard({
         })()}
 
       {bartenderMenu && bartenderMenu.items.some((i) => i.inlineLabel) && (
-        <div className="mb-1.5 flex flex-wrap gap-1">
+        <div className={`flex flex-wrap ${large ? "mb-2.5 gap-2" : "mb-1.5 gap-1"}`}>
           {bartenderMenu.items
             .filter((i) => i.inlineLabel)
             .map((item) => (
@@ -401,7 +418,9 @@ export function ShiftCard({
                 key={item.label}
                 type="button"
                 onClick={item.onClick}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-[filter,border-color,color] ${
+                className={`rounded-full font-semibold transition-[filter,border-color,color] ${
+                  large ? "min-h-11 px-4 text-base" : "px-2.5 py-0.5 text-[11px]"
+                } ${
                   item.primary
                     ? "bg-brite-green text-brite-white hover:brightness-110"
                     : "border border-brite-tan/25 text-brite-tan/75 hover:border-brite-tan/60 hover:text-brite-cream"
@@ -414,11 +433,17 @@ export function ShiftCard({
       )}
 
       {assignedWorkers.length === 0 && (
-        <span className="text-xs italic text-brite-tan/40">No one scheduled yet</span>
+        <span className={large ? "text-base italic text-brite-tan/80" : "text-xs italic text-brite-tan/40"}>
+          No one scheduled yet
+        </span>
       )}
 
       {/* Narrow: one name per line (so each keeps its ✕). Roomy: wrapped chips. */}
-      <div className="flex flex-col gap-1 @[9.5rem]:flex-row @[9.5rem]:flex-wrap @[9.5rem]:gap-1.5">
+      <div
+        className={
+          large ? "flex flex-wrap gap-2" : "flex flex-col gap-1 @[9.5rem]:flex-row @[9.5rem]:flex-wrap @[9.5rem]:gap-1.5"
+        }
+      >
         {assignedWorkers.map((worker) => (
           <div
             key={worker.id}
@@ -462,7 +487,11 @@ export function ShiftCard({
                   }
                 : undefined
             }
-            className={`flex min-w-0 items-center gap-1 rounded-full border py-0.5 pl-1 pr-1 @[7rem]:pl-1.5 @[7rem]:pr-1.5 @[9.5rem]:gap-1.5 @[9.5rem]:pl-0.5 @[9.5rem]:pr-2 ${
+            className={`flex min-w-0 items-center rounded-full border ${
+              large
+                ? "min-h-11 gap-2 py-1 pl-1 pr-3"
+                : "gap-1 py-0.5 pl-1 pr-1 @[7rem]:pl-1.5 @[7rem]:pr-1.5 @[9.5rem]:gap-1.5 @[9.5rem]:pl-0.5 @[9.5rem]:pr-2"
+            } ${
               menu?.focusWorkerId === worker.id
                 ? "border-brite-amber/60 bg-brite-amber/10"
                 : flagWorkerIds?.includes(worker.id)
@@ -476,17 +505,32 @@ export function ShiftCard({
               held?.kind === "person" && held.workerId === worker.id && held.fromShiftId === shift.id ? "opacity-30" : ""
             } ${holdOver?.workerId === worker.id ? "ring-2 ring-brite-amber" : ""}`}
           >
-            <span className="hidden @[9.5rem]:contents">
-              <Avatar name={worker.name} color={worker.avatarColor} size="sm" />
-            </span>
-            <span className="hidden h-2 w-2 shrink-0 rounded-full @[7rem]:block @[9.5rem]:hidden" style={{ backgroundColor: worker.avatarColor }} />
-            <span title={worker.name} className="min-w-0 flex-1 truncate text-[11px] text-brite-white @[9.5rem]:flex-none @[9.5rem]:text-xs">
-              {worker.name}
-            </span>
+            {large ? (
+              <>
+                <Avatar name={worker.name} color={worker.avatarColor} size="sm" />
+                <span className="text-base font-medium text-brite-white">
+                  {worker.name}
+                  {/* Said in words too, not only by the green outline. */}
+                  {worker.id === highlightWorkerId && <span className="font-bold text-brite-green"> (you)</span>}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="hidden @[9.5rem]:contents">
+                  <Avatar name={worker.name} color={worker.avatarColor} size="sm" />
+                </span>
+                <span className="hidden h-2 w-2 shrink-0 rounded-full @[7rem]:block @[9.5rem]:hidden" style={{ backgroundColor: worker.avatarColor }} />
+                <span title={worker.name} className="min-w-0 flex-1 truncate text-[11px] text-brite-white @[9.5rem]:flex-none @[9.5rem]:text-xs">
+                  {worker.name}
+                </span>
+              </>
+            )}
             {chipBadges?.[worker.id] && (
               <span
                 title={chipBadges[worker.id].title}
-                className={`hidden shrink-0 rounded-full px-1 py-px text-[9px] @[7rem]:inline-block font-bold uppercase tracking-wide @[9.5rem]:px-1.5 ${
+                className={`shrink-0 rounded-full font-bold uppercase tracking-wide ${
+                  large ? "inline-block px-2 py-0.5 text-xs" : "hidden px-1 py-px text-[9px] @[7rem]:inline-block @[9.5rem]:px-1.5"
+                } ${
                   chipBadges[worker.id].tone === "red"
                     ? "bg-brite-tan/20 text-brite-cream"
                     : "bg-brite-amber/25 text-brite-amber"
@@ -500,7 +544,11 @@ export function ShiftCard({
                 type="button"
                 onClick={() => actions.onRemoveWorker(shift.id, worker.id)}
                 aria-label={`Remove ${worker.name} from this shift`}
-                className="shrink-0 text-brite-tan/40 hover:text-brite-red-bright pointer-coarse:-my-1 pointer-coarse:px-1 pointer-coarse:py-1"
+                className={
+                  large
+                    ? "-my-1 -mr-2 flex h-10 w-10 shrink-0 items-center justify-center text-lg text-brite-tan/70 hover:text-brite-red-bright"
+                    : "shrink-0 text-brite-tan/40 hover:text-brite-red-bright pointer-coarse:-my-1 pointer-coarse:px-1 pointer-coarse:py-1"
+                }
               >
                 ✕
               </button>
@@ -516,20 +564,28 @@ export function ShiftCard({
             const rect = e.currentTarget.getBoundingClientRect();
             setPicker({ x: rect.left, y: rect.bottom + 4 });
           }}
-          className={`mt-2 flex w-full items-center justify-center gap-1 rounded-md border border-dashed py-1 text-[11px] font-semibold transition-colors ${
+          className={`flex w-full items-center justify-center gap-1 rounded-md border border-dashed font-semibold transition-colors ${
+            large ? "mt-3 min-h-12 text-base" : "mt-2 py-1 text-[11px]"
+          } ${
             picker
               ? "border-brite-amber/60 text-brite-amber"
               : "border-brite-tan/20 text-brite-tan/60 hover:border-brite-tan/45 hover:text-brite-cream"
           }`}
         >
-          <span className="@[9.5rem]:hidden">+ Add</span>
-          <span className="hidden @[9.5rem]:inline">+ Add bartender</span>
+          {large ? (
+            "+ Add bartender"
+          ) : (
+            <>
+              <span className="@[9.5rem]:hidden">+ Add</span>
+              <span className="hidden @[9.5rem]:inline">+ Add bartender</span>
+            </>
+          )}
         </button>
       )}
 
       {picker && (
         <Popover x={picker.x} y={picker.y} onClose={() => setPicker(null)} className="w-56">
-          <div className="px-3 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-brite-tan/45">
+          <div className="px-3 pb-1 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-brite-tan/45 max-md:text-sm max-md:text-brite-tan/75">
             Add to {formatCompactTime(shift.start)}–{formatCompactTime(shift.end)}
           </div>
           <WorkerPickerList
@@ -600,7 +656,7 @@ export function ShiftCard({
           onEscape={() => closeTimeEdit(false)}
           className="w-64"
         >
-          <div className="px-3 pb-1.5 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-brite-tan/45">
+          <div className="px-3 pb-1.5 pt-0.5 text-[10px] font-bold uppercase tracking-wider text-brite-tan/45 max-md:text-sm max-md:text-brite-tan/75">
             {dayLabel} · shift time
           </div>
           <ShiftTimeForm

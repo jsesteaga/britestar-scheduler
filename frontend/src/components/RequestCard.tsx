@@ -33,11 +33,11 @@ export function DateTile({ date }: { date: string }) {
   const d = fromISODate(date);
   return (
     <div className="flex w-12 shrink-0 flex-col items-center rounded-lg border border-brite-tan/10 bg-brite-black/50 py-1.5 leading-none">
-      <span className="text-[9px] font-bold uppercase tracking-wider text-brite-red-bright">
+      <span className="text-[9px] max-md:text-xs font-bold uppercase tracking-wider text-brite-red-bright">
         {d.toLocaleDateString(undefined, { weekday: "short" })}
       </span>
       <span className="mt-1 text-lg font-black text-brite-white">{d.getDate()}</span>
-      <span className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-brite-tan/50">
+      <span className="mt-0.5 text-[9px] max-md:text-xs font-semibold uppercase tracking-wider text-brite-tan/50 max-md:text-brite-tan/80">
         {d.toLocaleDateString(undefined, { month: "short" })}
       </span>
     </div>
@@ -68,13 +68,13 @@ export function RequestCard({ kind, date, title, subtitle, actions, footer, onOp
 
         <div className="min-w-0 flex-1">
           <div className="mb-1 flex items-center gap-2">
-            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${KIND[kind].className}`}>
+            <span className={`rounded-full px-2 py-0.5 text-[10px] max-md:text-xs font-bold uppercase tracking-wide ${KIND[kind].className}`}>
               {KIND[kind].label}
             </span>
-            <span className="text-[11px] text-brite-tan/45">{soon}</span>
+            <span className="text-[11px] max-md:text-sm text-brite-tan/45 max-md:text-brite-tan/80">{soon}</span>
           </div>
-          <div className="flex items-center gap-2 text-sm text-brite-white">{title}</div>
-          {subtitle && <div className="mt-0.5 text-xs text-brite-tan/55">{subtitle}</div>}
+          <div className="flex items-center gap-2 text-sm max-md:text-base text-brite-white">{title}</div>
+          {subtitle && <div className="mt-0.5 text-xs max-md:text-base text-brite-tan/55 max-md:text-brite-tan/80">{subtitle}</div>}
         </div>
 
         {actions && (
@@ -114,7 +114,7 @@ export function CardButton({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-[filter,background-color,border-color,color] ${BUTTON_STYLES[variant]}`}
+      className={`rounded-lg px-3 py-1.5 text-xs max-md:text-base max-md:min-h-11 max-md:px-4 font-semibold transition-[filter,background-color,border-color,color] ${BUTTON_STYLES[variant]}`}
     >
       {children}
     </button>
@@ -130,7 +130,7 @@ export function OfferChip({ worker, label, action }: { worker: Worker; label: st
       }`}
     >
       <Avatar name={worker.name} color={worker.avatarColor} size="sm" />
-      <span className="text-xs text-brite-white">{label}</span>
+      <span className="text-xs max-md:text-base text-brite-white">{label}</span>
       {action}
     </span>
   );

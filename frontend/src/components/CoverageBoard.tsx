@@ -1,4 +1,5 @@
 import type { CoverageRequest, Shift, Worker } from "../types";
+import { coverageAskingMe } from "../utils/requests";
 import { describeShift } from "../utils/time";
 import { CardButton, OfferChip, RequestCard, type OpenTarget } from "./RequestCard";
 import { Avatar } from "./ui/Avatar";
@@ -33,16 +34,7 @@ export function CoverageBoard({
 }: CoverageBoardProps) {
   const byId = (id: string) => workers.find((w) => w.id === id);
 
-  const items = requests
-    .map((r) => ({ r, shift: shifts.find((s) => s.id === r.shiftId) }))
-    .filter(
-      (x): x is { r: CoverageRequest; shift: Shift } =>
-        !!x.shift &&
-        x.shift.date >= todayISO &&
-        x.r.requestingWorkerId !== me.id &&
-        !x.shift.workerIds.includes(me.id) &&
-        !(x.r.responses ?? []).some((a) => a.workerId === me.id),
-    )
+  const items = coverageAskingMe(requests, shifts, me.id, todayISO)
     .sort((a, b) => a.shift.date.localeCompare(b.shift.date))
     .map(({ r, shift }) => {
       const requester = byId(r.requestingWorkerId);

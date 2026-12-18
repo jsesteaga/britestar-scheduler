@@ -73,7 +73,8 @@ export function Popover({ x, y, onClose, onEscape, children, className = "" }: P
         e.stopPropagation();
       }}
       // z-[65]: above Modal/Sheet (z-60), since menus open from inside them too.
-      className={`fixed z-[65] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl border border-brite-tan/15 bg-brite-black-soft py-1.5 text-brite-cream shadow-2xl shadow-black/60 ${className}`}
+      // Phones: wide enough for 16px menu text, never wider than the screen.
+      className={`fixed z-[65] max-h-[calc(100dvh-16px)] overflow-y-auto rounded-xl max-md:min-w-[17rem] max-md:max-w-[calc(100vw-16px)] border border-brite-tan/15 bg-brite-black-soft py-1.5 text-brite-cream shadow-2xl shadow-black/60 ${className}`}
     >
       {children}
     </div>,
@@ -83,7 +84,7 @@ export function Popover({ x, y, onClose, onEscape, children, className = "" }: P
 
 export function MenuLabel({ children }: { children: ReactNode }) {
   return (
-    <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-brite-tan/45">
+    <div className="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-brite-tan/45 max-md:text-xs max-md:text-brite-tan/75">
       {children}
     </div>
   );
@@ -109,7 +110,8 @@ export function MenuItem({ icon, label, hint, onClick, danger, disabled }: MenuI
       role="menuitem"
       onClick={onClick}
       disabled={disabled}
-      className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] disabled:pointer-events-none disabled:opacity-35 ${
+      // Phones: 16px text and a taller row, easy to read and to hit.
+      className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] max-md:min-h-12 max-md:py-2.5 max-md:text-base disabled:pointer-events-none disabled:opacity-35 ${
         danger
           ? "text-brite-red-bright hover:bg-brite-red/15"
           : "text-brite-cream hover:bg-brite-tan/10"
@@ -118,8 +120,9 @@ export function MenuItem({ icon, label, hint, onClick, danger, disabled }: MenuI
       {icon !== undefined && (
         <span className="flex min-w-4 shrink-0 justify-center text-brite-tan/60">{icon}</span>
       )}
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint && <span className="shrink-0 text-[11px] text-brite-tan/40">{hint}</span>}
+      {/* Phones: wrap long labels rather than cut them off. */}
+      <span className="min-w-0 flex-1 truncate max-md:whitespace-normal">{label}</span>
+      {hint && <span className="shrink-0 text-[11px] text-brite-tan/40 max-md:text-sm max-md:text-brite-tan/70">{hint}</span>}
     </button>
   );
 }

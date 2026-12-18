@@ -7,6 +7,8 @@ type DayTimeOffProps = {
   workers: Worker[];
   // Manager view: click a person to change or cancel their time off.
   onOpen?: (requestId: string) => void;
+  // Phones: 16px names and a bigger "Off" label (see ShiftCard's `large`).
+  large?: boolean;
 };
 
 // Faces shown before the rest collapse into a "+N" bubble.
@@ -17,7 +19,7 @@ const SHOWN = 3;
  * three, then +N), tap to unfold the full list. Replaces a stack of cards
  * per person, which got cluttered fast on busy days.
  */
-export function DayTimeOff({ requests, workers, onOpen }: DayTimeOffProps) {
+export function DayTimeOff({ requests, workers, onOpen, large = false }: DayTimeOffProps) {
   const [open, setOpen] = useState(false);
   const people = requests
     .map((r) => ({ r, w: workers.find((w) => w.id === r.workerId) }))
@@ -32,9 +34,11 @@ export function DayTimeOff({ requests, workers, onOpen }: DayTimeOffProps) {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         title={people.map((p) => p.w.name).join(", ")}
-        className="flex w-full items-center gap-2 px-2.5 py-1.5"
+        className={`flex w-full items-center gap-2 ${large ? "min-h-12 px-3 py-2" : "px-2.5 py-1.5"}`}
       >
-        <span className="text-[10px] font-bold uppercase tracking-wide text-brite-green">Off</span>
+        <span className={`font-bold uppercase tracking-wide text-brite-green ${large ? "text-sm" : "text-[10px]"}`}>
+          {large ? `Off (${people.length})` : "Off"}
+        </span>
         <span className="flex -space-x-2">
           {people.slice(0, SHOWN).map(({ w }) => (
             <span key={w.id} className="rounded-full ring-2 ring-brite-black-soft">
@@ -69,8 +73,12 @@ export function DayTimeOff({ requests, workers, onOpen }: DayTimeOffProps) {
                 <>
                   <Avatar name={w.name} color={w.avatarColor} imageUrl={w.avatarUrl} size="sm" />
                   <span className="min-w-0">
-                    <span className="block truncate text-xs text-brite-white">{w.name}</span>
-                    {r.reason && <span className="block truncate text-[10px] text-brite-tan/50">{r.reason}</span>}
+                    <span className={`block truncate text-brite-white ${large ? "text-base" : "text-xs"}`}>{w.name}</span>
+                    {r.reason && (
+                      <span className={`block truncate ${large ? "text-sm text-brite-tan/80" : "text-[10px] text-brite-tan/50"}`}>
+                        {r.reason}
+                      </span>
+                    )}
                   </span>
                 </>
               );

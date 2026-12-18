@@ -101,7 +101,7 @@ export function InstallAppLink() {
       <button
         type="button"
         onClick={start}
-        className="mx-auto mt-8 flex items-center gap-1.5 text-xs font-semibold text-brite-tan/40 hover:text-brite-tan"
+        className="mx-auto mt-8 flex items-center gap-1.5 text-xs font-semibold text-brite-tan/40 hover:text-brite-tan max-md:text-sm max-md:text-brite-tan/70"
       >
         <PhoneIcon />
         Add Britestar to your home screen

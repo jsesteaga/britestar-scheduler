@@ -35,17 +35,17 @@ export function WorkerPickerList({ workers, onPick, tagFor, offWorkers = [], onO
               if (e.key === "Enter" && visible.length > 0) onPick(visible[0].id);
             }}
             placeholder="Search bartenders…"
-            className="w-full rounded-md border border-brite-tan/15 bg-brite-black px-2 py-1 text-xs text-brite-cream placeholder:text-brite-tan/35 focus:border-brite-amber/60 focus:outline-none"
+            className="w-full rounded-md border border-brite-tan/15 bg-brite-black px-2 py-1 text-xs text-brite-cream max-md:py-2.5 max-md:text-base placeholder:text-brite-tan/35 focus:border-brite-amber/60 focus:outline-none"
           />
         </div>
       )}
-      <div className="max-h-56 overflow-y-auto">
+      <div className="max-h-56 overflow-y-auto max-md:max-h-[50dvh]">
         {visible.map((w) => (
           <button
             key={w.id}
             type="button"
             onClick={() => onPick(w.id)}
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-brite-cream hover:bg-brite-tan/10"
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-brite-cream hover:bg-brite-tan/10 max-md:min-h-12 max-md:text-base"
           >
             <Avatar name={w.name} color={w.avatarColor} imageUrl={w.avatarUrl} size="sm" />
             <span className="truncate">{w.name}</span>
@@ -58,19 +58,19 @@ export function WorkerPickerList({ workers, onPick, tagFor, offWorkers = [], onO
             type="button"
             onClick={() => onOffWorkerClick?.(w.id)}
             title="Has time off that day — click to view or change it"
-            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-brite-tan/40 hover:bg-brite-tan/5"
+            className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-[13px] text-brite-tan/40 hover:bg-brite-tan/5 max-md:min-h-12 max-md:text-base max-md:text-brite-tan/70"
           >
             <span className="opacity-45">
               <Avatar name={w.name} color={w.avatarColor} imageUrl={w.avatarUrl} size="sm" />
             </span>
             <span className="truncate">{w.name}</span>
-            <span className="ml-auto shrink-0 rounded-full bg-brite-tan/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brite-tan/70">
+            <span className="ml-auto shrink-0 rounded-full bg-brite-tan/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brite-tan/70 max-md:text-xs">
               Off
             </span>
           </button>
         ))}
         {visible.length === 0 && visibleOff.length === 0 && (
-          <div className="px-3 py-2 text-xs italic text-brite-tan/40">
+          <div className="px-3 py-2 text-xs italic text-brite-tan/40 max-md:text-base max-md:text-brite-tan/75">
             {workers.length === 0 ? "Everyone's already on this shift" : "No matches"}
           </div>
         )}

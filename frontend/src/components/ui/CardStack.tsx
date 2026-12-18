@@ -22,7 +22,7 @@ export function CardStack({ title, items, emptyText }: CardStackProps) {
     return emptyText ? (
       <section className="mb-6">
         <StackHeader title={title} count={0} />
-        <p className="rounded-xl border border-dashed border-brite-tan/15 px-4 py-3 text-xs italic text-brite-tan/40">
+        <p className="rounded-xl border border-dashed border-brite-tan/15 px-4 py-3 text-xs max-md:text-base italic text-brite-tan/40 max-md:text-brite-tan/80">
           {emptyText}
         </p>
       </section>
@@ -40,7 +40,7 @@ export function CardStack({ title, items, emptyText }: CardStackProps) {
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            className="flex items-center gap-1.5 rounded-full border border-brite-tan/15 bg-brite-black-soft/50 px-3 py-1 text-xs font-semibold text-brite-tan/70 transition-colors hover:border-brite-tan/40 hover:text-brite-cream"
+            className="flex items-center gap-1.5 rounded-full border border-brite-tan/15 bg-brite-black-soft/50 px-3 py-1 text-xs max-md:text-base font-semibold text-brite-tan/70 transition-colors hover:border-brite-tan/40 hover:text-brite-cream"
           >
             {open ? "Show less" : `View all ${items.length}`}
             <svg
@@ -113,9 +113,9 @@ function StackHeader({ title, count, children }: { title: string; count: number;
   return (
     <div className="mb-2.5 flex items-center justify-between gap-3">
       <div className="flex items-center gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-brite-amber">{title}</h2>
+        <h2 className="text-sm max-md:text-base font-bold uppercase tracking-wide text-brite-amber">{title}</h2>
         {count > 0 && (
-          <span className="rounded-full bg-brite-amber/15 px-2 py-0.5 text-[11px] font-bold text-brite-amber">
+          <span className="rounded-full bg-brite-amber/15 px-2 py-0.5 text-[11px] max-md:text-sm font-bold text-brite-amber">
             {count}
           </span>
         )}

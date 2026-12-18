@@ -1,5 +1,6 @@
 import type { CoverageRequest, Shift, SwapRequest, TimeOffRequest, Worker } from "../types";
 import { describeShift } from "../utils/time";
+import { openCoverage, pendingTimeOff, swapsAwaitingManager } from "../utils/requests";
 import { formatFriendlyDate, swapFocus, toISODate } from "../utils/week";
 import { CardButton, OfferChip, RequestCard, type OpenTarget } from "./RequestCard";
 import { SwapCard } from "./SwapCard";
@@ -33,9 +34,9 @@ export function ManagerRequests(props: ManagerRequestsProps) {
   // Only time off that hasn't fully passed yet — an old request for last
   // month is just clutter.
   const today = toISODate(new Date());
-  for (const r of props.timeOff) {
+  for (const r of pendingTimeOff(props.timeOff, workers, today)) {
     const worker = byId(r.workerId);
-    if (r.status !== "pending" || !worker || r.endDate < today) continue;
+    if (!worker) continue;
     cards.push({
       key: `pto-${r.id}`,
       date: r.startDate,
@@ -74,7 +75,7 @@ export function ManagerRequests(props: ManagerRequestsProps) {
     });
   }
 
-  for (const r of props.coverageRequests) {
+  for (const r of openCoverage(props.coverageRequests, shifts, workers)) {
     const worker = byId(r.requestingWorkerId);
     const shift = shifts.find((s) => s.id === r.shiftId);
     if (!worker || !shift) continue;
@@ -111,9 +112,9 @@ export function ManagerRequests(props: ManagerRequestsProps) {
           }
           footer={
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-brite-tan/45">Offers</span>
+              <span className="text-[10px] max-md:text-xs font-bold uppercase tracking-wider text-brite-tan/45 max-md:text-brite-tan/80">Offers</span>
               {offers.length === 0 && (
-                <span className="text-xs italic text-brite-tan/40">
+                <span className="text-xs max-md:text-base italic text-brite-tan/40 max-md:text-brite-tan/80">
                   No offers yet
                 </span>
               )}
@@ -127,7 +128,7 @@ export function ManagerRequests(props: ManagerRequestsProps) {
                       type="button"
                       onClick={() => props.onAssignCover(r, w.id)}
                       title={`Give this shift to ${w.name} (takes ${worker.name} off it)`}
-                      className="rounded-full bg-brite-green px-2.5 py-0.5 text-[11px] font-semibold text-brite-white hover:brightness-110"
+                      className="rounded-full bg-brite-green px-2.5 py-0.5 text-[11px] max-md:text-sm max-md:min-h-10 max-md:px-4 font-semibold text-brite-white hover:brightness-110"
                     >
                       Assign
                     </button>
@@ -135,7 +136,7 @@ export function ManagerRequests(props: ManagerRequestsProps) {
                 />
               ))}
               {cant.length > 0 && (
-                <span className="text-xs text-brite-tan/40">Can't: {cant.join(", ")}</span>
+                <span className="text-xs max-md:text-base text-brite-tan/40 max-md:text-brite-tan/80">Can't: {cant.join(", ")}</span>
               )}
             </div>
           }
@@ -144,7 +145,7 @@ export function ManagerRequests(props: ManagerRequestsProps) {
     });
   }
 
-  for (const r of props.swapRequests) {
+  for (const r of swapsAwaitingManager(props.swapRequests, shifts, workers, today)) {
     const requester = byId(r.requestingWorkerId);
     const target = byId(r.targetWorkerId);
     const mine = shifts.find((s) => s.id === r.requestingShiftId);

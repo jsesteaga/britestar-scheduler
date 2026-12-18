@@ -76,7 +76,7 @@ export function CoverageRequestForm({ myShifts, onSubmit, onCancel }: CoverageRe
       <button
         type="button"
         onClick={onCancel}
-        className="text-xs font-semibold text-brite-tan/60 hover:text-brite-tan"
+        className="text-xs font-semibold text-brite-tan/60 hover:text-brite-tan pointer-coarse:px-3 pointer-coarse:py-3 pointer-coarse:text-base"
       >
         Cancel
       </button>
