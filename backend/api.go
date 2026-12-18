@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
 )
@@ -48,6 +49,11 @@ func (api *API) DeleteWorker(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	err := api.service.DeleteWorker(id)
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			log.Println("Worker Not Found", ErrNotFound)
+			http.Error(w, "Worker not found", http.StatusNotFound)
+			return
+		}
 		log.Println("Internal Server Error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return
@@ -60,12 +66,17 @@ func (api *API) UpdateWorker(w http.ResponseWriter, r *http.Request) {
 	var worker Worker
 	if err := json.NewDecoder(r.Body).Decode(&worker); err != nil {
 		log.Println("Status Bad Request", err)
-		http.Error(w, "Invalid Information Inputted to Create Worker", http.StatusBadRequest)
+		http.Error(w, "Invalid Information Inputted to Update Worker", http.StatusBadRequest)
 		return
 	}
 	worker.ID = id
 	err := api.service.UpdateWorker(worker)
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			log.Println("Worker Not Found", ErrNotFound)
+			http.Error(w, "Worker not found", http.StatusNotFound)
+			return
+		}
 		log.Println("Internal Server Error", err)
 		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 		return

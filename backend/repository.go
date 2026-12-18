@@ -1,10 +1,15 @@
 package main
 
-import "database/sql"
+import (
+	"database/sql"
+	"errors"
+)
 
 type Repository struct {
 	db *sql.DB
 }
+
+var ErrNotFound = errors.New("not found")
 
 func (r *Repository) ListWorkers() ([]Worker, error) {
 	rows, err := r.db.Query("SELECT id, username, name, avatar_color FROM workers")
@@ -28,13 +33,34 @@ func (r *Repository) ListWorkers() ([]Worker, error) {
 }
 
 func (r *Repository) DeleteWorker(id string) error {
-	_, err := r.db.Exec("DELETE FROM workers WHERE id = ?", id)
-	return err
+	tableRes, err := r.db.Exec("DELETE FROM workers WHERE id = ?", id)
+	if err != nil {
+		return err
+	}
+	rowsChanged, err := tableRes.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowsChanged == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (r *Repository) UpdateWorker(w Worker) error {
-	_, err := r.db.Exec("UPDATE workers SET username = ?, name = ?, avatar_color = ? WHERE id = ?", w.Username, w.Name, w.AvatarColor, w.ID)
-	return err
+	tableResult, err := r.db.Exec("UPDATE workers SET username = ?, name = ?, avatar_color = ? WHERE id = ?", w.Username, w.Name, w.AvatarColor, w.ID)
+	if err != nil {
+		return err
+	}
+	rowCount, err := tableResult.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if rowCount == 0 {
+		return ErrNotFound
+	}
+	return nil
+
 }
 
 func (r *Repository) CreateWorker(w Worker) error {
