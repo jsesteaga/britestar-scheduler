@@ -11,7 +11,7 @@ import (
 func main() {
 	mux := http.NewServeMux()
 
-	db, err := sql.Open("sqlite", "britestar.db")
+	db, err := sql.Open("sqlite", "file:britestar.db?_pragma=foreign_keys(1)")
 	if err != nil {
 		log.Fatal(err)
 	}
