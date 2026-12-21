@@ -36,6 +36,7 @@ func main() {
 	mux.HandleFunc("POST /api/workers", api.CreateWorker)
 	mux.HandleFunc("DELETE /api/workers/{id}", api.DeleteWorker)
 	mux.HandleFunc("PUT /api/workers/{id}", api.UpdateWorker)
+	mux.HandleFunc("POST /api/shifts", api.CreateShift)
 
 	log.Println("listening on :8080")
 	log.Fatal(http.ListenAndServe(":8080", mux))

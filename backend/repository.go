@@ -67,3 +67,24 @@ func (r *Repository) CreateWorker(w Worker) error {
 	_, err := r.db.Exec("INSERT INTO workers (id, username, name, avatar_color) VALUES (?, ?, ?, ?)", w.ID, w.Username, w.Name, w.AvatarColor)
 	return err
 }
+
+func (r *Repository) CreateShift(s Shift) error {
+	tx, err := r.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec("INSERT INTO shifts(id, date, start_time, end_time) VALUES (?, ?, ?, ?)", s.ID, s.Date, s.Start, s.End)
+	if err != nil {
+		return err
+	}
+
+	for _, workerID := range s.WorkerIDs {
+		_, err = tx.Exec("INSERT INTO shift_workers(shift_id, worker_id) VALUES (?, ?)", s.ID, workerID)
+		if err != nil {
+			return err
+		}
+	}
+
+	return tx.Commit()
+}

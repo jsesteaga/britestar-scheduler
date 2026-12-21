@@ -85,6 +85,22 @@ func (api *API) UpdateWorker(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, worker)
 }
 
+func (api *API) CreateShift(w http.ResponseWriter, r *http.Request) {
+	var shift Shift
+	if err := json.NewDecoder(r.Body).Decode(&shift); err != nil {
+		log.Println("Status Bad Request", err)
+		http.Error(w, "Invalid Information Inputted to Create Shift", http.StatusBadRequest)
+		return
+	}
+	err := api.service.CreateShift(shift)
+	if err != nil {
+		log.Println("Internal Server Error", err)
+		http.Error(w, "Internal Server Error", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusCreated, shift)
+}
+
 func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
